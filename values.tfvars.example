@@ -1,0 +1,43 @@
+# Local settings - kept out of version control (see .gitignore).
+proxmox_api_token = "user@realm!tokenid=secret"
+
+cluster_name       = "olympians"
+talos_version      = "v1.14.7"
+kubernetes_version = "1.37.2" # what `make upgrade-k8s` last set; new nodes join at this
+talos_extensions = [
+  "siderolabs/qemu-guest-agent",
+  "siderolabs/iscsi-tools",
+  "siderolabs/nfs-utils"
+]
+
+controlplane_count  = 1
+controlplane_cores  = 2
+controlplane_memory = 8192
+
+# worker_count is the highest worker number ever used; retired_workers removes some without
+# renumbering the rest. On a fresh build, start from worker_count = 2 and retired_workers = [].
+worker_count        = 2
+worker_cores        = 4
+worker_memory       = 8192
+retired_workers     = []
+node_host_overrides = {} # e.g. { "worker-03" = "pve1" }
+
+# controlplane_vip   = "192.168.3.49"
+# proxmox_nodes      = ["pve0", "pve1", "pve2"]
+# talos_version      = "v1.14.7"
+# talos_schematic_id = "<id from factory.talos.dev>"   # or leave unset and use talos_extensions
+# talos_extensions   = ["siderolabs/qemu-guest-agent"]
+
+# Cluster sizing. Nodes are named cp-NN / worker-NN and spread round-robin across
+# proxmox_nodes (control planes first, then workers).
+# controlplane_count  = 3
+# controlplane_cores  = 2
+# controlplane_memory = 8192    # MiB
+# worker_count        = 3
+# worker_cores        = 4
+# worker_memory       = 16384   # MiB
+
+# Proxmox start-on-boot. Control planes start first (order 1), workers after (order 2).
+# on_boot                    = true
+# controlplane_startup_delay = 30   # seconds before workers start
+# shutdown_delay             = 60   # seconds allowed per VM on host shutdown
