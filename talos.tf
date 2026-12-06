@@ -57,6 +57,18 @@ locals {
     podSubnets     = var.pod_subnets
     serviceSubnets = var.service_subnets
   })
+
+  # Workers only: let unprivileged processes create user namespaces. Talos sets the limit to 0
+  # (hardening), but gVisor's runsc needs them to build its sandbox, so kagent's agents (Agent
+  # Substrate, gitops components/kagent) fail with "no space left on device" without it.
+  # 11255 is the value Talos's user-namespace docs use. Applies live, no reboot.
+  worker_userns_patch = yamlencode({
+    machine = {
+      sysctls = {
+        "user.max_user_namespaces" = "11255"
+      }
+    }
+  })
 }
 
 resource "talos_machine_secrets" "this" {
@@ -85,7 +97,7 @@ data "talos_machine_configuration" "worker" {
   talos_version      = var.talos_version
   kubernetes_version = var.kubernetes_version
   machine_secrets    = talos_machine_secrets.this.machine_secrets
-  config_patches     = [local.machine_install_patch, local.cluster_network_patch]
+  config_patches     = [local.machine_install_patch, local.cluster_network_patch, local.worker_userns_patch]
 }
 
 resource "talos_machine_configuration_apply" "nodes" {
