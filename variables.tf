@@ -26,7 +26,7 @@ variable "proxmox_nodes" {
 variable "template_id" {
   description = "VM ID of the Talos template Terraform builds (template.tf) and clones nodes from."
   type        = number
-  default     = 9998
+  default     = 9999
 }
 
 variable "template_node" {

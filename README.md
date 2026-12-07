@@ -8,7 +8,7 @@ the olympians/gitops repo (Argo CD). A full rebuild is described in kube-olympia
 | What | Value |
 | --- | --- |
 | Nodes | 1 control plane (`cp-01`, pve0) and 2 workers (round-robin across hosts), named `olympians-<cp\|worker>-<6 hex>` |
-| VMs | Full clones of template **9998** (on pve0, built by Terraform in `template.tf`) onto **`pool-ssd`** (shared Ceph RBD). `template_disk_size` (64 GB) is the nodes' disk size; Talos's EPHEMERAL partition fills it |
+| VMs | Full clones of template **9999** (on pve0, built by Terraform in `template.tf`) onto **`pool-ssd`** (shared Ceph RBD). `template_disk_size` (64 GB) is the nodes' disk size; Talos's EPHEMERAL partition fills it |
 | Image | Talos v1.14.7 `nocloud`, Image Factory schematic from `talos_extensions` (qemu-guest-agent, iscsi-tools, nfs-utils, gvisor). The same schematic is in the template's disk and the installer image |
 | Network | DHCP node IPs on `vmbr0`; API VIP **192.168.3.49** (`https://192.168.3.49:6443`), floated by Talos between control planes |
 | Kubernetes | v1.37.2 (`kubernetes_version`); no flannel and no kube-proxy (Cilium replaces both, from kube-olympians); pod CIDR `10.254.0.0/20`, service CIDR `172.16.0.0/23`, which kube-olympians depends on |
@@ -43,7 +43,7 @@ make health
 - **Burst capacity** isn't here: Karpenter (gitops `components/karpenter`) clones its own templates (VMs 1000–1002).
 
 ## Gotchas
-- **New nodes get what the template holds, not what the installer image says.** Talos boots the cloned disk as is; `installer.image` is used only by `talosctl upgrade`. Until 2026-12-07 the template was hand-built (VM 9999, qemu-guest-agent only), so replaced workers came up without the other extensions.
+- **New nodes get what the template holds, not what the installer image says.** Talos boots the cloned disk as is; `installer.image` is used only by `talosctl upgrade`. Until 2026-12-07 VM 9999 was a hand-built template (qemu-guest-agent only; Terraform now builds it under the same ID), so replaced workers came up without the other extensions.
 - **Hand changes in Proxmox drift.** On 2026-12-02 the control plane had been resized by hand to 2 cores / 8 GiB while `values.tfvars` said 1 / 4 GiB, so the next apply would have shrunk it. Change sizes here, or copy hand changes back into `values.tfvars` before applying.
 - **`terraform.tfstate` is local and git-ignored, and holds the cluster's Talos PKI and join tokens.** Without it you can still run the cluster (talosconfig, kubeconfig), but not add nodes or apply config through Terraform. Back it up, or move it to a remote backend (e.g. an S3 backend on Backblaze B2).
 - **Changing the pod or service CIDRs means a rebuild** (node podCIDRs and service IPs such as CoreDNS's are fixed at creation).
