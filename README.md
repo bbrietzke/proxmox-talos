@@ -8,8 +8,8 @@ the olympians/gitops repo (Argo CD). A full rebuild is described in kube-olympia
 | What | Value |
 | --- | --- |
 | Nodes | 1 control plane (`cp-01`, pve0) and 2 workers (round-robin across hosts), named `olympians-<cp\|worker>-<6 hex>` |
-| VMs | Full clones of template **9999** (on pve0) onto **`pool-ssd`** (shared Ceph RBD). The template's disk size is the nodes' disk size (64 GB since 2026-12-02); Talos's EPHEMERAL partition fills it |
-| Image | Talos v1.14.7 `nocloud`, Image Factory schematic with qemu-guest-agent, iscsi-tools, nfs-utils |
+| VMs | Full clones of template **9998** (on pve0, built by Terraform in `template.tf`) onto **`pool-ssd`** (shared Ceph RBD). `template_disk_size` (64 GB) is the nodes' disk size; Talos's EPHEMERAL partition fills it |
+| Image | Talos v1.14.7 `nocloud`, Image Factory schematic from `talos_extensions` (qemu-guest-agent, iscsi-tools, nfs-utils, gvisor). The same schematic is in the template's disk and the installer image |
 | Network | DHCP node IPs on `vmbr0`; API VIP **192.168.3.49** (`https://192.168.3.49:6443`), floated by Talos between control planes |
 | Kubernetes | v1.37.2 (`kubernetes_version`); no flannel and no kube-proxy (Cilium replaces both, from kube-olympians); pod CIDR `10.254.0.0/20`, service CIDR `172.16.0.0/23`, which kube-olympians depends on |
 
@@ -19,6 +19,7 @@ the olympians/gitops repo (Argo CD). A full rebuild is described in kube-olympia
 | `vms.tf` | The VMs: naming, host placement, clone, CPU/memory, start order |
 | `talos.tf` | Machine secrets, machine configs (+ patches: no flannel/kube-proxy, VIP, CIDRs), config apply, bootstrap, kubeconfig |
 | `image.tf` | Image Factory schematic and installer image (install disk `/dev/sda`) |
+| `template.tf` | Downloads the schematic's nocloud qcow2 to pve0 `local` and builds the template the nodes clone; rebuilt whenever the schematic or Talos version changes |
 | `variables.tf` | Everything settable; `values.tfvars` (git-ignored) sets them for olympians |
 | `scripts/upgrade.sh` | Rolling Talos upgrade, used by `make upgrade` |
 
@@ -36,12 +37,13 @@ make health
 `export TALOSCONFIG=$PWD/talosconfig`; `~/.talos/config` may hold stale node IPs.
 
 ## Day two
-- **Talos upgrade:** set `talos_version` (and the schematic), `make upgrade-plan`, then `make upgrade`. Bump kube-olympians/gitops `components/karpenter/base/proxmox-template.yaml` to the same image.
+- **Talos upgrade / extension change:** set `talos_version` or `talos_extensions`, `make apply` (rebuilds the template, so new nodes get it; existing nodes ignore template changes), `make upgrade-plan`, then `make upgrade`. Bump kube-olympians/gitops `components/karpenter/base/proxmox-template.yaml` to the same image.
 - **Kubernetes upgrade:** `make upgrade-k8s K8S_VERSION=1.xx.y`, then set `kubernetes_version` to match (new nodes would join older otherwise) and the kubelet image in gitops `components/karpenter/base/talos-user-data.yaml`.
-- **Replacing workers** (e.g. after enlarging template 9999's disk; done 2026-12-02): raise `worker_count` by the number of new workers, pin them with `node_host_overrides`, `make apply`, then in kube-olympians `make worker-roles`. Cordon and drain the old nodes, add their keys to `retired_workers`, `make apply`, and `kubectl delete node` them. Retired keys keep the other nodes' numbers, names and hosts (placement counts retired workers), so nothing gets live-migrated.
+- **Replacing workers** (e.g. after raising `template_disk_size`; done 2026-12-02): raise `worker_count` by the number of new workers, pin them with `node_host_overrides`, `make apply`, then in kube-olympians `make worker-roles`. Cordon and drain the old nodes, add their keys to `retired_workers`, `make apply`, and `kubectl delete node` them. Retired keys keep the other nodes' numbers, names and hosts (placement counts retired workers), so nothing gets live-migrated.
 - **Burst capacity** isn't here: Karpenter (gitops `components/karpenter`) clones its own templates (VMs 1000–1002).
 
 ## Gotchas
+- **New nodes get what the template holds, not what the installer image says.** Talos boots the cloned disk as is; `installer.image` is used only by `talosctl upgrade`. Until 2026-12-07 the template was hand-built (VM 9999, qemu-guest-agent only), so replaced workers came up without the other extensions.
 - **Hand changes in Proxmox drift.** On 2026-12-02 the control plane had been resized by hand to 2 cores / 8 GiB while `values.tfvars` said 1 / 4 GiB, so the next apply would have shrunk it. Change sizes here, or copy hand changes back into `values.tfvars` before applying.
 - **`terraform.tfstate` is local and git-ignored, and holds the cluster's Talos PKI and join tokens.** Without it you can still run the cluster (talosconfig, kubeconfig), but not add nodes or apply config through Terraform. Back it up, or move it to a remote backend (e.g. an S3 backend on Backblaze B2).
 - **Changing the pod or service CIDRs means a rebuild** (node podCIDRs and service IPs such as CoreDNS's are fixed at creation).

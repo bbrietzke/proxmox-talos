@@ -24,15 +24,27 @@ variable "proxmox_nodes" {
 }
 
 variable "template_id" {
-  description = "VM ID of the Talos template to clone."
+  description = "VM ID of the Talos template Terraform builds (template.tf) and clones nodes from."
   type        = number
-  default     = 9999
+  default     = 9998
 }
 
 variable "template_node" {
-  description = "Proxmox host the template lives on."
+  description = "Proxmox host the template lives on (and downloads its image to)."
   type        = string
   default     = "pve0"
+}
+
+variable "template_image_datastore" {
+  description = "Datastore on template_node with the `import` content type, for the downloaded Talos disk image."
+  type        = string
+  default     = "local"
+}
+
+variable "template_disk_size" {
+  description = "Template boot disk size (GB); clones inherit it, and Talos's EPHEMERAL partition fills it."
+  type        = number
+  default     = 64
 }
 
 variable "vm_datastore" {

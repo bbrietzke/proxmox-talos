@@ -57,8 +57,8 @@ resource "proxmox_virtual_environment_vm" "talos" {
   }
 
   clone {
-    vm_id        = var.template_id
-    node_name    = var.template_node
+    vm_id        = proxmox_virtual_environment_vm.template.vm_id
+    node_name    = proxmox_virtual_environment_vm.template.node_name
     datastore_id = var.vm_datastore
     full         = true
   }
@@ -80,6 +80,12 @@ resource "proxmox_virtual_environment_vm" "talos" {
   network_device {
     bridge = var.network_bridge
     model  = "virtio"
+  }
+
+  lifecycle {
+    # The template is rebuilt whenever the image changes; that must never replace running
+    # nodes. Existing nodes move to a new image with `make upgrade`.
+    ignore_changes = [clone]
   }
 
   # Optional: assign static IPs via cloud-init (template uses the nocloud image)
